@@ -37,7 +37,7 @@ Options
 --page-delay       Delay between API pages in seconds (default: 1.5)
 --user-uid         User UID to skip auto-detection
 --debug-dir        Directory for debug output
---debug-network    Capture API responses in debug dir
+--debug-network    Capture API responses in debug dir (off by default)
 --no-debug-network Disable network debug capture
 --headless         Force headless browser
 --no-headless      Show browser UI
