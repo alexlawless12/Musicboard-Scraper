@@ -13,7 +13,7 @@ USAGE:
     python scrape_musicboard.py --username alexlawless --page-delay 2.0
 
 OUTPUT:
-    musicboard_albums.csv
+    output/{username}/musicboard_albums.csv
 
 HOW IT WORKS:
     Phase 1 — Uses Musicboard's ratings API to collect history entries
@@ -35,11 +35,13 @@ from urllib.request import Request, urlopen
 from playwright.sync_api import sync_playwright
 
 # ─── CONFIG ───────────────────────────────────────────────────────────────────
-USERNAME       = "alexlawless"
-BASE_URL       = f"https://musicboard.app/{USERNAME}"
-OUTPUT_FILE    = "musicboard_albums.csv"
-PAGE_DELAY     = 1.5   # seconds between page loads — adjust if you get blocked
-DEBUG_DIR           = "output/debug"  # saved HTML/screenshot when a page looks wrong
+USERNAME             = "alexlawless"
+BASE_URL             = f"https://musicboard.app/{USERNAME}"
+DEFAULT_OUTPUT_FILE  = "musicboard_albums.csv"
+OUTPUT_ROOT          = Path("output")
+OUTPUT_FILE          = None
+PAGE_DELAY           = 1.5   # seconds between page loads — adjust if you get blocked
+DEBUG_DIR            = None  # saved HTML/screenshot when a page looks wrong
 DEBUG_NETWORK       = False  # capture XHR/fetch responses during history pages
 MAX_DEBUG_BODY_CHARS = 20000
 API_BASE_URL        = "https://api.musicboard.app/v2"
@@ -333,7 +335,9 @@ def scrape_all_reviews(page, ratings):
 def write_csv(albums):
     fieldnames = ['Artist', 'Album Name', 'Date of Rating', 'Rating', 'Review Title', 'Review Text', 'Review URL']
 
-    with open(OUTPUT_FILE, 'w', newline='', encoding='utf-8') as f:
+    output_path = Path(OUTPUT_FILE)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(output_path, 'w', newline='', encoding='utf-8') as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
         for a in albums:
@@ -352,7 +356,7 @@ def write_csv(albums):
                 'Review URL':     a.get('review_url') or '',
             })
 
-    print(f"\n✅ Written to {OUTPUT_FILE}")
+    print(f"\n✅ Written to {output_path}")
 
 
 # ─── MAIN ─────────────────────────────────────────────────────────────────────
@@ -360,9 +364,9 @@ def main():
     global USERNAME, BASE_URL, OUTPUT_FILE, PAGE_DELAY, DEBUG_DIR, DEBUG_NETWORK, USER_UID
     parser = argparse.ArgumentParser(description="Musicboard album history scraper")
     parser.add_argument("--username", required=False, default=USERNAME, help="Musicboard username")
-    parser.add_argument("--output", default=OUTPUT_FILE, help="CSV output file path")
+    parser.add_argument("--output", default=None, help="CSV output file path")
     parser.add_argument("--page-delay", type=float, default=PAGE_DELAY, help="Delay between API pages (seconds)")
-    parser.add_argument("--debug-dir", default=DEBUG_DIR, help="Directory for debug output")
+    parser.add_argument("--debug-dir", default=None, help="Directory for debug output")
     parser.add_argument("--debug-network", action="store_true", help="Capture API responses to debug dir")
     parser.add_argument("--no-debug-network", action="store_true", help="Disable network debug capture")
     parser.add_argument("--user-uid", default=USER_UID, help="User UID (skip auto-detection)")
@@ -371,9 +375,15 @@ def main():
     args = parser.parse_args()
     USERNAME = args.username
     BASE_URL = f"https://musicboard.app/{USERNAME}"
-    OUTPUT_FILE = args.output
+    if args.output:
+        OUTPUT_FILE = args.output
+    else:
+        OUTPUT_FILE = str(OUTPUT_ROOT / USERNAME / DEFAULT_OUTPUT_FILE)
     PAGE_DELAY = args.page_delay
-    DEBUG_DIR = args.debug_dir
+    if args.debug_dir:
+        DEBUG_DIR = args.debug_dir
+    else:
+        DEBUG_DIR = str(OUTPUT_ROOT / USERNAME / "debug")
     USER_UID = args.user_uid
     if args.debug_network:
         DEBUG_NETWORK = True
